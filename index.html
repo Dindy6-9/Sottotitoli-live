@@ -127,7 +127,7 @@
 <main id="app">
   <header>
     <h1>Sottotitoli in italiano</h1>
-    <span class="v1">v5</span>
+    <span class="v1">v6</span>
     <span class="ciao">Ciao Photox</span>
   </header>
 
@@ -151,14 +151,17 @@
     <summary>Come si usa a due finestre</summary>
     <p><strong>Mentre traduco vedi solo la casella dei sottotitoli</strong>,
     con una barretta sotto per Ferma, Pausa e grandezza del testo.
-    Traduco in contemporanea, mentre ascolto: non aspetto che la frase
-    finisca. Solo italiano, niente inglese. Le ultime frasi restano
+    Traduco in contemporanea, mentre ascolto, aggiornando la riga
+    più o meno parola per parola: non aspetto che la frase finisca
+    e non faccio comparire una frase intera tutta insieme.
+    Solo italiano, niente inglese. Le ultime frasi restano
     sopra, la casella scorre da sola e l’ultima riga è sempre visibile.</p>
     <p>Questa è la versione web: non prende l’audio direttamente da Facebook
     o Instagram, lo ascolta dal <strong>microfono</strong>. Perciò il video
-    deve suonare dall’altoparlante, a volume alto e senza cuffie.
-    Se per un po’ non arriva nessuna voce, te lo segnalo solo nella
-    barretta sotto, senza coprire i sottotitoli; se il microfono è
+    deve suonare dall’altoparlante, a volume alto e senza cuffie, con il
+    telefono vicino e il microfono scoperto. Se non arriva proprio
+    nessun suono per mezzo minuto, te lo segnalo solo nella barretta
+    sotto, senza coprire i sottotitoli; se il microfono è
     bloccato, ti dico perché e cosa fare.</p>
     <ol>
       <li>Apri questa pagina in <strong>Chrome</strong> sul telefono,
@@ -203,7 +206,7 @@
 
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var active=false, compact=false, starting=false, fatal=false;
-  var restartTimer=null, restartDelay=150;
+  var restartTimer=null, restartDelay=40;
   var rec=null, wakeLock=null, sessionId=0;
   var paused=false, frozenDisplay=null, generation=0;
   var items=[];            // chunk cards: {key,utteranceId,index,english,italian,italianFor,locked,warn}
@@ -223,12 +226,21 @@
   var notice=null;               // {text,warn} shown inside the box
   var lastError="";
   var listeningSince=0, audioStartedAt=0, lastSpeechAt=0, lastResultAt=0;
+  var lastSoundAt=0; // any sound at all, even unrecognised speech
   var silenceTimer=null, silenceNoticeShown=false;
 
-  // Provisional (in-diretta) translation: one in flight, latest wins.
-  var pendingProv=null, provTimer=null, provInFlight=null, provSeq=0;
+  // Provisional (in-diretta) translation, roughly word by word: a new
+  // request starts as soon as new words arrive (throttled a little),
+  // up to two run in parallel like a pipeline, and each reply is shown
+  // as soon as it lands if it covers at least as many words as the
+  // last one shown. So the live line grows word by word following the
+  // scene instead of popping in a whole phrase at a time.
+  var pendingProv=null, provTimer=null, provSeq=0;
+  var provInFlight=[]; // jobs {key,english,wordCount,seq,startedAt,controller}
+  var PROV_PARALLEL=2, PROV_MIN_INTERVAL=320, PROV_ABANDON_MS=1800;
   var lastProvEnglish="", lastProvKey="", lastProvStartedAt=0;
   var lastProvDuration=0; // how long the last live translation took
+  var shownProvKey="", shownProvWords=0; // monotonic display guard
 
   // --- text size (in memory only, for this page session) ---
   var size=24;
@@ -317,8 +329,9 @@
   });
 
   // --- chunking: short pieces, so translation follows the speech ---
-  // A live piece is translated as it grows (every few new words) and
-  // locked after roughly 5-8 words or at a sentence end.
+  // A live piece is translated as it grows, roughly word by word, and
+  // locked after roughly 4-7 words or at a sentence end. Because the
+  // words were already shown live, locking never pops a new phrase in.
   function wordsOf(text){
     var clean=String(text||"").replace(/\s+/g," ").trim();
     return clean?clean.split(" "):[];
@@ -328,13 +341,13 @@
   }
   var CONJUNCTIONS={and:1,but:1,so:1,because:1,when:1,while:1,if:1,then:1,or:1,which:1,that:1};
   function chooseCut(words){
-    // words.length > 8: cut after 5-7 words, preferring punctuation or
-    // a conjunction starting the next chunk; leave at least 3 words over.
-    var maxCut=Math.min(7,words.length-3);
-    var best=6,bestScore=-Infinity;
-    for(var cut=5;cut<=maxCut;cut++){
+    // words.length > 7: cut after 4-6 words, preferring punctuation or
+    // a conjunction starting the next chunk; leave at least 2 words over.
+    var maxCut=Math.min(6,words.length-2);
+    var best=5,bestScore=-Infinity;
+    for(var cut=4;cut<=maxCut;cut++){
       var prev=words[cut-1],next=words[cut]||"";
-      var score=-Math.abs(cut-6);
+      var score=-Math.abs(cut-5);
       if(/[.!?…]["')\]]*$/.test(prev)) score+=10;
       else if(/[,;:]$/.test(prev)) score+=6;
       if(CONJUNCTIONS[normWord(next)]) score+=5;
@@ -344,12 +357,12 @@
     return best;
   }
   function findSentenceCut(words){
-    // First sentence end worth locking (>=3 words, <=8); 0 = none.
+    // First sentence end worth locking (>=3 words, <=7); 0 = none.
     for(var i=0;i<words.length;i++){
       if(/[.!?…]["')\]]*$/.test(words[i])){
         var p=i+1;
         if(p<3) continue;          // too tiny: merge with the next sentence
-        return p<=8?p:0;           // long sentence: chooseCut handles it
+        return p<=7?p:0;           // long sentence: chooseCut handles it
       }
     }
     return 0;
@@ -360,7 +373,7 @@
     while(words.length&&guard++<50){
       var sc=findSentenceCut(words);
       if(sc&&sc<words.length){out.push(words.slice(0,sc).join(" "));words=words.slice(sc);continue;}
-      if(words.length>8){var cut=chooseCut(words);out.push(words.slice(0,cut).join(" "));words=words.slice(cut);continue;}
+      if(words.length>7){var cut=chooseCut(words);out.push(words.slice(0,cut).join(" "));words=words.slice(cut);continue;}
       out.push(words.join(" "));words=[];
     }
     return out;
@@ -372,8 +385,8 @@
   // If the built-in translator is unavailable or still downloading, the
   // online fallback starts immediately: the microphone and the subtitles
   // are never blocked waiting for it. Results are cached, identical
-  // in-flight requests are coalesced, and stale provisional responses are
-  // ignored by sequence number in runProvisional (latest wins).
+  // in-flight requests are coalesced, and stale provisional responses
+  // are dropped in runProvisional without rewinding the live line.
   var inFlightTranslations={};
   var lastTranslationSource="";
   var TRANSLATION_QUOTA_MSG=
@@ -546,24 +559,43 @@
       return !(item.utteranceId===utt.id&&item.index>=fromIndex);
     });
   }
+  function abortProvJob(job){
+    job.abandoned=true;
+    if(job.controller){try{job.controller.abort();}catch(e){}}
+  }
   function cancelProvisional(){
     if(provTimer){clearTimeout(provTimer);provTimer=null;}
     pendingProv=null;
-    if(provInFlight){
-      provSeq++;
-      if(provInFlight.controller){try{provInFlight.controller.abort();}catch(e){}}
-      provInFlight=null;
+    provSeq++;
+    provInFlight.forEach(abortProvJob);
+    provInFlight=[];
+    shownProvKey=""; shownProvWords=0;
+  }
+  function isWordPrefix(prefix,text){
+    // True when every word of prefix matches the start of text, so a
+    // translation of the shorter text is still a valid partial line.
+    var a=wordsOf(prefix),b=wordsOf(text);
+    if(a.length>b.length) return false;
+    for(var i=0;i<a.length;i++){
+      if(normWord(a[i])!==normWord(b[i])) return false;
     }
+    return true;
   }
   function cancelProvisionalIfStale(item){
-    if(pendingProv&&pendingProv.key===item.key&&pendingProv.english!==item.english){
+    // Recognition revised the words: drop live jobs that no longer
+    // match. Jobs that are a word-prefix of the current text stay:
+    // their reply is still a useful partial line.
+    if(pendingProv&&pendingProv.key===item.key&&
+       !isWordPrefix(pendingProv.english,item.english)){
       pendingProv=null;
     }
-    if(provInFlight&&provInFlight.key===item.key&&provInFlight.english!==item.english){
-      provSeq++;
-      if(provInFlight.controller){try{provInFlight.controller.abort();}catch(e){}}
-      provInFlight=null;
-    }
+    provInFlight=provInFlight.filter(function(job){
+      if(job.key===item.key&&!isWordPrefix(job.english,item.english)){
+        abortProvJob(job);
+        return false;
+      }
+      return true;
+    });
   }
 
   // Locked chunks translate a few at a time, separately from the live
@@ -624,92 +656,101 @@
     });
   }
 
-  // Live chunk: translate while speech is still arriving, in short
-  // pieces. Right away when about 4 new words or punctuation arrive,
-  // otherwise within ~300 ms of the first new words: continuous speech
-  // must not keep postponing the translation.
+  // Live chunk: translate while speech is still arriving, roughly
+  // word by word. Every new word schedules a request almost at once
+  // (a short 60 ms coalescing pause, then a light throttle between
+  // request starts); up to two requests run in parallel so a slow
+  // reply never blocks the newer words behind it. Each reply is
+  // shown as soon as it lands, even if the spoken line has already
+  // grown past it, as long as it covers at least as many words as
+  // the partial line already on screen: the subtitle grows word by
+  // word following the scene instead of popping in per phrase.
   function scheduleProvisional(item){
     if(!item||item.locked) return;
     var memoHit=memo[item.english.toLowerCase()];
     if(memoHit){
       item.italian=memoHit; item.italianFor=item.english; item.warn=false;
+      if(shownProvKey!==item.key){shownProvKey=item.key;shownProvWords=0;}
+      shownProvWords=Math.max(shownProvWords,wordsOf(item.english).length);
       render(); return;
     }
     pendingProv={key:item.key,english:item.english,utteranceId:item.utteranceId};
-    var newWords=wordsOf(item.english).length-wordsOf(lastProvEnglish).length;
-    var trigger=lastProvKey!==item.key||newWords>=4||
-                /[.!?…,:;]$/.test(item.english.trim());
-    if(trigger){
-      if(provTimer) clearTimeout(provTimer);
-      provTimer=setTimeout(runProvisional,30);
-    }else if(!provTimer){
-      provTimer=setTimeout(runProvisional,300);
-    }
-    // otherwise keep the existing deadline (see above).
-  }
-  function provAbandonMs(){
-    // Abandon a stale live request once it is clearly slower than
-    // usual, but never so early that a slow network can finish none.
-    if(!lastProvDuration) return 900;
-    return Math.max(700,Math.min(2000,lastProvDuration*1.6));
+    if(!provTimer) provTimer=setTimeout(runProvisional,60);
+    // otherwise keep the existing deadline: continuous speech must
+    // not keep postponing the translation.
   }
   function runProvisional(){
     provTimer=null;
     if(!pendingProv) return;
-    if(provInFlight){
-      if(pendingProv.key===provInFlight.key&&
-         pendingProv.english===provInFlight.english){
+    // Same text already in flight: nothing new to ask.
+    for(var i=0;i<provInFlight.length;i++){
+      if(provInFlight[i].key===pendingProv.key&&
+         provInFlight[i].english===pendingProv.english){
         pendingProv=null; return;
       }
-      var age=Date.now()-provInFlight.startedAt;
-      if(age>provAbandonMs()){
-        // Slow request: abandon it so newer words are not blocked.
-        // Latest wins; the aborted request is really cancelled.
-        provSeq++;
-        if(provInFlight.controller){try{provInFlight.controller.abort();}catch(e){}}
-        provInFlight=null;
+    }
+    if(provInFlight.length>=PROV_PARALLEL){
+      var oldest=provInFlight[0];
+      var age=Date.now()-oldest.startedAt;
+      if(age>PROV_ABANDON_MS){
+        // Stuck request: abandon it so newer words are not blocked.
+        abortProvJob(oldest);
+        provInFlight.shift();
       }else{
-        // Latest stays pending: completion starts it immediately, and
-        // if the running request is still stuck past the limit we
-        // abandon it then instead of waiting for it.
-        provTimer=setTimeout(runProvisional,provAbandonMs()+10-age);
+        // Latest stays pending: a completion starts it immediately,
+        // and if both requests are still stuck past the limit we
+        // abandon the oldest then instead of waiting for it.
+        provTimer=setTimeout(runProvisional,PROV_ABANDON_MS+10-age);
         return;
       }
     }
     var sinceLast=Date.now()-lastProvStartedAt;
-    if(lastProvStartedAt&&sinceLast<180){
+    if(lastProvStartedAt&&sinceLast<PROV_MIN_INTERVAL){
       // Throttle online requests; the latest text stays pending.
-      provTimer=setTimeout(runProvisional,180-sinceLast);
+      provTimer=setTimeout(runProvisional,PROV_MIN_INTERVAL-sinceLast);
       return;
     }
     var job=pendingProv; pendingProv=null;
     job.seq=++provSeq;
     job.startedAt=Date.now();
+    job.wordCount=wordsOf(job.english).length;
+    job.abandoned=false;
     lastProvStartedAt=job.startedAt;
     job.controller=(typeof AbortController!=="undefined")?new AbortController():null;
-    provInFlight=job;
+    provInFlight.push(job);
     lastProvEnglish=job.english;
     lastProvKey=job.key;
     var gen=generation;
     translate(job.english,job.controller?job.controller.signal:null).then(function(it){
-      if(gen!==generation||job.seq!==provSeq) return; // stale response
+      if(gen!==generation||job.abandoned) return; // stale response
       lastProvDuration=Date.now()-job.startedAt;
       var item=findItem(job.key);
-      if(item&&item.english===job.english){
-        item.italian=it; item.italianFor=job.english; item.warn=false;
-        render();
-      }
+      if(!item) return;
+      // Show it if it still matches the start of the spoken line and
+      // does not rewind the partial line already on screen.
+      if(!isWordPrefix(job.english,item.english)) return;
+      if(shownProvKey===job.key&&job.wordCount<shownProvWords) return;
+      // Never rewind a finished phrase that is already fully shown.
+      if(item.locked&&item.italianFor===item.english&&
+         job.english!==item.english) return;
+      shownProvKey=job.key;
+      shownProvWords=job.wordCount;
+      item.italian=it;
+      item.italianFor=job.english; // exact only if the line stopped here
+      item.warn=false;
+      render();
     }).catch(function(err){
-      if(gen!==generation||job.seq!==provSeq) return;
+      // A failed live request never replaces the subtitle with an
+      // error card: newer words are already on their way, and the
+      // locked phrase still surfaces a persistent failure in Italian.
+      if(gen!==generation||job.abandoned) return;
       if(err&&err.name==="AbortError") return;
-      var item=findItem(job.key);
-      if(item&&item.english===job.english){
-        item.italian=isQuotaError(err)
-          ? TRANSLATION_QUOTA_MSG : TRANSLATION_FAIL_MSG;
-        item.warn=true; render();
-      }
+      // Ease off briefly so a struggling translation service is not
+      // hammered word after word; listening carries on regardless.
+      lastProvStartedAt=Math.max(lastProvStartedAt,Date.now()+600);
     }).then(function(){
-      if(provInFlight===job) provInFlight=null;
+      var at=provInFlight.indexOf(job);
+      if(at>=0) provInFlight.splice(at,1);
       if(pendingProv) runProvisional();
     });
   }
@@ -749,7 +790,7 @@
         remainder=remainder.slice(sc);
         continue;
       }
-      if(remainder.length>8){
+      if(remainder.length>7){
         var cut=chooseCut(remainder);
         lockChunk(utt,remainder.slice(0,cut));
         remainder=remainder.slice(cut);
@@ -883,25 +924,29 @@
 
   // --- diagnostics: quiet by default, never nag ---
   // The "cannot hear" hint appears once, only in the tiny status bar,
-  // only after ~12 s with no speech and no recognition result at all.
-  // It never covers the subtitles, and any result clears it at once.
-  var SILENCE_MS=12000;
-  var SILENCE_MSG="Non sento la voce: video vicino al telefono? Microfono consentito?";
+  // only after ~30 s with no sound at all reaching the microphone:
+  // any sound (even speech not yet recognised) counts as hearing, so
+  // while the video is audible the little message stays away. It
+  // never covers the subtitles, and any sound clears it at once.
+  var SILENCE_MS=30000;
+  var SILENCE_MSG="In ascolto… se non traduco, alza il volume del video";
   function noteEvent(name){
     var now=Date.now();
     if(name==="audiostart"){
       audioStartedAt=now;
       if(active&&!silenceNoticeShown) setStatus("In ascolto","on");
     }else if(name==="soundstart"){
-      if(active&&!silenceNoticeShown&&now-lastResultAt>2500) setStatus("In ascolto","on");
+      lastSoundAt=now;
+      if(silenceNoticeShown){silenceNoticeShown=false;if(active)setStatus("In ascolto","on");}
+      else if(active&&now-lastResultAt>2500) setStatus("In ascolto","on");
     }else if(name==="speechstart"){
-      lastSpeechAt=now;
-      restartDelay=150;
+      lastSpeechAt=now; lastSoundAt=now;
+      restartDelay=40;
       silenceNoticeShown=false;
       if(active) setStatus("Voce rilevata","on");
     }else if(name==="result"){
-      lastSpeechAt=now; lastResultAt=now;
-      restartDelay=150;
+      lastSpeechAt=now; lastResultAt=now; lastSoundAt=now;
+      restartDelay=40;
       silenceNoticeShown=false;
       if(active) setStatus("Traduco","on");
     }else if(name==="speechend"||name==="soundend"){
@@ -909,17 +954,17 @@
     }else if(name==="nomatch"){
       // Voice heard but not understood: that still counts as hearing,
       // so no warning; just say so in the tiny bar.
-      lastSpeechAt=now;
+      lastSpeechAt=now; lastSoundAt=now;
       silenceNoticeShown=false;
       if(active) setStatus("Voce rilevata","warn");
     }
   }
   function checkSilence(){
     if(!active||fatal||silenceNoticeShown) return;
-    var lastHeard=Math.max(listeningSince,lastSpeechAt,lastResultAt);
+    var lastHeard=Math.max(listeningSince,lastSpeechAt,lastResultAt,lastSoundAt);
     if(Date.now()-lastHeard>=SILENCE_MS){
-      silenceNoticeShown=true; // once, until speech/results return
-      setStatus(SILENCE_MSG,"warn");
+      silenceNoticeShown=true; // once, until sound returns
+      setStatus(SILENCE_MSG,"on");
     }
   }
   function startSilenceWatch(){
@@ -946,8 +991,10 @@
     lastError=err||"";
     if(err==="no-speech"){
       // Not fatal and not a warning by itself: sessions end like this
-      // between phrases. Keep listening (restart happens on end); the
-      // silence watch speaks up once only after ~12 s of nothing.
+      // between phrases. Keep listening (restart happens on end,
+      // almost at once); the silence watch speaks up once only after
+      // ~30 s with no sound at all.
+      restartDelay=40;
       return;
     }
     if(err==="aborted") return; // normal on stop/restart
@@ -985,12 +1032,13 @@
       starting=false;
       finalizeActiveUtterance(); // keep the live chunk instead of losing it
       if(active&&!fatal){
-        // Android Chrome ends sessions after silence/phrases: restart
-        // almost immediately so speech is not missed, with only a
-        // short backoff if it keeps ending without results.
+        // Android Chrome ends sessions after silence/phrases, and
+        // every gap is speech not heard: restart almost immediately
+        // (40 ms), with only a tiny backoff, capped at 300 ms, if it
+        // keeps ending without results.
         clearTimeout(restartTimer);
         restartTimer=setTimeout(startRec,restartDelay);
-        restartDelay=Math.min(800,restartDelay*2);
+        restartDelay=Math.min(300,restartDelay*2);
       }
     };
     return r;
@@ -1004,7 +1052,7 @@
       starting=false;
       // InvalidStateError if it was already running; retry shortly.
       clearTimeout(restartTimer);
-      restartTimer=setTimeout(startRec,400);
+      restartTimer=setTimeout(startRec,250);
     }
   }
   function setCompact(on){
@@ -1031,9 +1079,9 @@
     fatal=false;
     lastError="";
     listeningSince=Date.now();
-    audioStartedAt=0; lastSpeechAt=0; lastResultAt=0;
+    audioStartedAt=0; lastSpeechAt=0; lastResultAt=0; lastSoundAt=0;
     silenceNoticeShown=false;
-    restartDelay=150;
+    restartDelay=40;
     notice=null;
     setCompact(true); // only the translation box from now on
     // Translator creation must happen from this user gesture, but the
@@ -1083,9 +1131,9 @@
     simulateError:function(code){handleError(code);},
     simulateEvent:function(name){noteEvent(name);},
     simulateSilence:function(){
-      listeningSince=Date.now()-13000;
-      lastSpeechAt=0; lastResultAt=0;
-      if(!audioStartedAt) audioStartedAt=Date.now()-13000;
+      listeningSince=Date.now()-31000;
+      lastSpeechAt=0; lastResultAt=0; lastSoundAt=0;
+      if(!audioStartedAt) audioStartedAt=Date.now()-31000;
       checkSilence();
     },
     checkSilence:checkSilence,
@@ -1115,7 +1163,7 @@
       lastProvDuration=0;
       paused=false; frozenDisplay=null; lastFinalNorm=""; lastFinalAt=0;
       lastProvEnglish=""; lastProvKey=""; lockedQueued={}; lockedPending=[];
-      notice=null; lastError=""; silenceNoticeShown=false;
+      notice=null; lastError=""; silenceNoticeShown=false; lastSoundAt=0;
       cancelProvisional();
       pauseBtn.setAttribute("aria-pressed","false");
       pauseBtn.textContent="⏸ Pausa";
