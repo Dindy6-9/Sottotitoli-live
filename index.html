@@ -7,19 +7,20 @@
 <title>Sottotitoli web a due finestre</title>
 <style>
   :root{
-    --bg:#fff1e4; --bg2:#ffe3cf; --card:#fffaf4; --card-new:#ffffff;
+    --bg:#fff1e4; --bg2:#ffe3cf; --card:#fffaf4;
     --ink:#42200f; --muted:#8a5a3b; --accent:#e85a24; --accent2:#ff8a5c;
     --accent-ink:#ffffff; --line:#f3c9a8; --ok:#1d7a4f; --warn:#b3261e;
-    --sub-size:24px;
+    --sub-size:21px;
   }
   @media (prefers-color-scheme: dark){
     :root{
-      --bg:#2b160c; --bg2:#3a1d0f; --card:#3d2113; --card-new:#4a2817;
+      --bg:#2b160c; --bg2:#3a1d0f; --card:#3d2113;
       --ink:#fff1e4; --muted:#e8b48f; --accent:#ff7a3d; --accent2:#ffa06e;
       --accent-ink:#2b160c; --line:#6b3a20; --ok:#7bd8a8; --warn:#ffb4ab;
     }
   }
   *{box-sizing:border-box}
+  [hidden]{display:none !important}
   html,body{height:100%}
   body{
     margin:0; color:var(--ink);
@@ -44,35 +45,34 @@
   }
   #startBtn:active{transform:scale(.99)}
   #startBtn:disabled{opacity:.55; box-shadow:none}
-  /* Scrollable subtitle box: the last phrases stack and wrap, and the
-     box auto-scrolls so the newest line is always visible. */
+
+  /* ONE single space: the Italian flows as one continuous paragraph,
+     like a teleprompter. No cards, no strips, no boxes per phrase.
+     Finished text and the live tail sit inline in the same flow;
+     the live tail is only a little lighter while it is still growing. */
+  #stage{flex:1 1 auto; min-height:0; position:relative; display:flex}
   #subs{
     flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden;
-    display:flex; flex-direction:column; justify-content:flex-start;
-    gap:6px; padding:2px; scroll-behavior:auto;
+    background:var(--card); border:2px solid var(--line); border-radius:18px;
+    padding:14px 16px;
     -webkit-overflow-scrolling:touch; scrollbar-width:thin;
   }
-  .card{
-    flex:none; background:var(--card); border:2px solid var(--line); border-radius:14px;
-    padding:8px 12px; line-height:1.28; font-weight:650; overflow-wrap:break-word;
+  #flow{
+    margin:0; font-size:var(--sub-size); line-height:1.38; font-weight:600;
+    overflow-wrap:break-word; white-space:pre-wrap;
   }
-  .card.old3{font-size:calc(var(--sub-size)*.82); opacity:.62}
-  .card.old2{font-size:calc(var(--sub-size)*.88); opacity:.76}
-  .card.old1{font-size:calc(var(--sub-size)*.94); opacity:.9}
-  .card.new{font-size:var(--sub-size); background:var(--card-new);
-    border-color:var(--accent); box-shadow:0 4px 14px rgba(232,90,36,.22)}
-  .card.live{border-style:dashed}
-  .card.warn{color:var(--warn); border-color:var(--warn)}
-  .card.notice{font-size:calc(var(--sub-size)*.85); line-height:1.35}
-  .empty{
-    flex:none; text-align:center; color:var(--muted); font-size:16px; line-height:1.45;
-    padding:14px 12px; border:2px dashed var(--line); border-radius:14px;
-    background:var(--card);
+  #liveText{color:var(--muted); font-weight:550}
+  #emptyText{color:var(--muted); font-size:16px; font-weight:500; line-height:1.45}
+  #notice{margin:0 0 8px; color:var(--warn); font-size:17px; line-height:1.4; font-weight:650}
+  #ultimeBtn{
+    position:absolute; right:12px; bottom:12px; min-height:44px;
+    padding:8px 16px; border:0; border-radius:999px; cursor:pointer;
+    background:var(--accent); color:var(--accent-ink);
+    font-size:16px; font-weight:800; box-shadow:0 6px 18px rgba(232,90,36,.4);
   }
+
   /* Tiny bottom bar: status + the few controls that stay while listening. */
-  #bar{
-    flex:none; display:flex; align-items:center; gap:6px; min-height:48px;
-  }
+  #bar{flex:none; display:flex; align-items:center; gap:6px; min-height:48px}
   #status{
     flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:7px;
     font-size:13.5px; font-weight:650; line-height:1.25;
@@ -92,6 +92,7 @@
   #bar button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
   #bar button:disabled{opacity:.5}
   #stopBtn{display:none; border-color:var(--accent); color:var(--accent)}
+
   details{
     flex:none; background:var(--card); border:2px solid var(--line);
     border-radius:16px; padding:4px 14px; font-size:15px; line-height:1.5;
@@ -102,7 +103,7 @@
   details p,details li{margin:6px 0}
   details ol{margin:6px 0; padding-left:22px}
 
-  /* Listening mode: only the translation box + the tiny bar. */
+  /* Listening mode: only the one flowing box + the tiny bar. */
   main.solo{gap:6px; padding:6px 8px calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   main.solo header,
   main.solo #startBtn,
@@ -110,14 +111,12 @@
   main.solo details{display:none}
   main.solo #stopBtn{display:block}
   main.solo #status{font-size:13px; line-height:1.15}
-  main.solo .card{padding:8px 12px}
-  main.solo .empty{font-size:16px; padding:12px 10px}
+  main.solo #subs{padding:12px 14px}
 
   @media (max-height:520px){
     h1{font-size:16px} .ciao{display:none}
     #startBtn{min-height:52px;font-size:21px}
-    .card{padding:7px 10px}
-    .empty{font-size:15px;padding:10px}
+    #subs{padding:10px 12px}
     #bar{min-height:44px}
     #bar button{min-height:42px;font-size:14px;padding:5px 9px}
   }
@@ -127,13 +126,19 @@
 <main id="app">
   <header>
     <h1>Sottotitoli in italiano</h1>
-    <span class="v1">v6</span>
+    <span class="v1">v7</span>
     <span class="ciao">Ciao Photox</span>
   </header>
 
   <button id="startBtn" type="button">▶&nbsp; Inizia</button>
 
-  <section id="subs" aria-label="Sottotitoli tradotti" aria-live="polite"></section>
+  <div id="stage">
+    <section id="subs" aria-label="Sottotitoli tradotti" aria-live="polite">
+      <p id="notice" hidden></p>
+      <p id="flow"><span id="doneText"></span><span id="liveText"></span><span id="emptyText"></span></p>
+    </section>
+    <button id="ultimeBtn" type="button" hidden>↓ Ultime</button>
+  </div>
 
   <div id="bar">
     <div id="status" role="status" aria-live="polite">
@@ -149,13 +154,16 @@
 
   <details id="help">
     <summary>Come si usa a due finestre</summary>
-    <p><strong>Mentre traduco vedi solo la casella dei sottotitoli</strong>,
-    con una barretta sotto per Ferma, Pausa e grandezza del testo.
-    Traduco in contemporanea, mentre ascolto, aggiornando la riga
-    più o meno parola per parola: non aspetto che la frase finisca
-    e non faccio comparire una frase intera tutta insieme.
-    Solo italiano, niente inglese. Le ultime frasi restano
-    sopra, la casella scorre da sola e l’ultima riga è sempre visibile.</p>
+    <p><strong>Un unico spazio:</strong> l’italiano scorre in un solo testo
+    continuo, come un paragrafo, senza strisce né caselle separate.
+    Le parole nuove si aggiungono in fondo, un po’ più chiare finché la
+    frase è ancora in corso, e <strong>il testo scorre da solo</strong>:
+    le ultime parole restano sempre in basso, visibili, senza che tu
+    debba salire o scendere con il dito. Solo se scorri tu indietro per
+    rileggere, lo scorrimento si ferma e compare il pulsante
+    <strong>↓ Ultime</strong> per tornare subito in fondo.
+    Traduco in contemporanea, mentre ascolto, senza aspettare la fine
+    della frase. Solo italiano, niente inglese.</p>
     <p>Questa è la versione web: non prende l’audio direttamente da Facebook
     o Instagram, lo ascolta dal <strong>microfono</strong>. Perciò il video
     deve suonare dall’altoparlante, a volume alto e senza cuffie, con il
@@ -166,7 +174,7 @@
     <ol>
       <li>Apri questa pagina in <strong>Chrome</strong> sul telefono,
       dal tuo link GitHub Pages. Dentro l’app di Muse il microfono
-      potrebbe essere bloccato: in quel caso la casella te lo segnala.</li>
+      potrebbe essere bloccato: in quel caso te lo segnalo.</li>
       <li>Tocca il tasto <strong>Recenti</strong> (le tre lineette o il quadrato),
       poi l’icona di Chrome sopra la sua finestra e scegli
       <strong>“Apri in visualizzazione a schermo diviso”</strong>.</li>
@@ -175,9 +183,8 @@
       Poi fai partire il video in inglese.</li>
     </ol>
     <p>Se vuoi leggere con calma, tocca <strong>Pausa</strong>: lo schermo
-    resta fermo (puoi anche scorrere indietro con il dito) mentre io
-    continuo ad ascoltare e tradurre; quando tocchi
-    <strong>Riprendi</strong> ritrovi subito i sottotitoli aggiornati.
+    resta fermo mentre io continuo ad ascoltare e tradurre; quando tocchi
+    <strong>Riprendi</strong> ritrovi subito le ultime parole in fondo.
     Con <strong>A− / A+</strong> cambi la grandezza del testo.</p>
     <p><strong>Privacy, in chiaro:</strong> niente account, niente
     pubblicità, nessuna analisi e nessuna trascrizione salvata.
@@ -185,8 +192,8 @@
     di Google per trascriverlo. Per tradurre, se Chrome offre il traduttore
     integrato lo uso sul telefono; altrimenti il testo inglese riconosciuto
     va a un servizio di traduzione online (Google Translate, con MyMemory
-    di riserva). La grandezza del testo vale solo per questa apertura della
-    pagina: se la ricarichi, torna quella iniziale.</p>
+    di riserva per le frasi finite). La grandezza del testo vale solo per
+    questa apertura della pagina: se la ricarichi, torna quella iniziale.</p>
   </details>
 </main>
 
@@ -203,620 +210,425 @@
   var statusText=document.getElementById("statusText");
   var dot=document.getElementById("dot");
   var subs=document.getElementById("subs");
+  var doneText=document.getElementById("doneText");
+  var liveText=document.getElementById("liveText");
+  var emptyText=document.getElementById("emptyText");
+  var noticeEl=document.getElementById("notice");
+  var ultimeBtn=document.getElementById("ultimeBtn");
 
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var active=false, compact=false, starting=false, fatal=false;
-  var restartTimer=null, restartDelay=40;
-  var rec=null, wakeLock=null, sessionId=0;
-  var paused=false, frozenDisplay=null, generation=0;
-  var items=[];            // chunk cards: {key,utteranceId,index,english,italian,italianFor,locked,warn}
-  var activeUtterance=null;
-  var utteranceCounter=0;
-  var lockedPending=[], lockedActive=0;
-  var LOCKED_PARALLEL=3; // finished chunks translate a few at a time
-  var lockedQueued={};
-  var memo={};
-  var translator=null, translatorState="unknown"; // ready|preparing|unavailable
-  var translatorReady=null; // promise from the Start gesture, while preparing
+  var paused=false, pinned=true;
+  var rec=null, wakeLock=null, sessionId=0, generation=0;
+  var restartTimer=null, restartTimes=[];
+  var translator=null, translatorState="unknown", translatorReady=null;
   var translateOverride=null; // test hook only
-  var lastFinalNorm="", lastFinalAt=0;
+  var memo={}, memoCount=0;
+  var requestCount=0;
 
-  // Diagnostics: what the recognizer is actually doing, so silence is
-  // explained instead of hidden behind a green dot.
-  var notice=null;               // {text,warn} shown inside the box
-  var lastError="";
-  var listeningSince=0, audioStartedAt=0, lastSpeechAt=0, lastResultAt=0;
-  var lastSoundAt=0; // any sound at all, even unrecognised speech
+  // --- the single flow ---
+  // completed: finished Italian, bounded so the page stays light.
+  // displayedLive: the provisional Italian tail, inline after it.
+  var completed="";
+  var MAX_COMPLETED=900, KEEP_COMPLETED=720;
+  var displayedLive={segId:0,italian:"",tailStart:0,words:0};
+  var notice=null;
+  var currentSeg=null, segCounter=0, clearedKey="";
+  var lastFinalNorm="", lastFinalAt=0, lastWarnAt=0;
+
+  // --- one translation at a time, always the newest speech ---
+  // Provisional requests are never queued: only the latest tail is
+  // kept, older pending text is simply replaced. Finished phrases
+  // are merged into a single request. A stale in-flight request is
+  // abandoned instead of blocking the voice behind it.
+  var inFlight=null;        // {type,text,jobs,segId,tailStart,words,startedAt,controller,timer,abandoned,settled}
+  var pendingProv=null;     // latest live tail only
+  var finalQueue=[];        // finished pieces {text,segId,commitUpTo}
+  var schedulerTimer=null;
+  var nextAllowedAt=0, backoffMs=0;
+  var MIN_INTERVAL=260;     // between translation starts
+  var PROV_TIMEOUT=2600, FINAL_TIMEOUT=4500, STALE_ABORT_MS=900;
+
+  // Diagnostics: silence is explained once, quietly, in the tiny bar.
+  var listeningSince=0, lastSoundAt=0, lastResultAt=0;
   var silenceTimer=null, silenceNoticeShown=false;
-
-  // Provisional (in-diretta) translation, roughly word by word: a new
-  // request starts as soon as new words arrive (throttled a little),
-  // up to two run in parallel like a pipeline, and each reply is shown
-  // as soon as it lands if it covers at least as many words as the
-  // last one shown. So the live line grows word by word following the
-  // scene instead of popping in a whole phrase at a time.
-  var pendingProv=null, provTimer=null, provSeq=0;
-  var provInFlight=[]; // jobs {key,english,wordCount,seq,startedAt,controller}
-  var PROV_PARALLEL=2, PROV_MIN_INTERVAL=320, PROV_ABANDON_MS=1800;
-  var lastProvEnglish="", lastProvKey="", lastProvStartedAt=0;
-  var lastProvDuration=0; // how long the last live translation took
-  var shownProvKey="", shownProvWords=0; // monotonic display guard
+  var SILENCE_MS=30000;
+  var SILENCE_MSG="In ascolto… se non traduco, alza il volume del video";
 
   // --- text size (in memory only, for this page session) ---
-  var size=24;
+  var size=21;
   function applySize(){
     document.documentElement.style.setProperty("--sub-size",size+"px");
-    render();
+    scheduleRender();
   }
-  smallerBtn.addEventListener("click",function(){size=Math.max(18,size-2);applySize();});
-  biggerBtn.addEventListener("click",function(){size=Math.min(38,size+2);applySize();});
+  smallerBtn.addEventListener("click",function(){size=Math.max(17,size-2);applySize();});
+  biggerBtn.addEventListener("click",function(){size=Math.min(35,size+2);applySize();});
 
+  var lastStatus="", lastDotState=null;
   function setStatus(msg,state){
-    statusText.textContent=msg;
-    dot.className=state||"";
-    dot.id="dot";
+    if(msg!==lastStatus){statusText.textContent=msg;lastStatus=msg;}
+    state=state||"";
+    if(state!==lastDotState){dot.className=state;dot.id="dot";lastDotState=state;}
   }
-  function setNotice(text,warn){
-    notice=text?{text:text,warn:!!warn}:null;
-    render();
+  function setNotice(text){
+    notice=text||null;
+    scheduleRender();
   }
-  function displayedItems(){
-    if(paused&&frozenDisplay) return frozenDisplay.slice();
-    return items.slice(-4).map(function(item){
-      return {key:item.key,text:item.italian||"…",warn:!!item.warn,live:!item.locked};
-    });
+
+  // --- rendering: two text nodes, coalesced per animation frame ---
+  var renderPending=false, programmaticScrollUntil=0;
+  var renderedDone=null, renderedLive=null, renderedEmpty=null, renderedNotice=null;
+  function scheduleRender(){
+    if(renderPending) return;
+    renderPending=true;
+    if(window.requestAnimationFrame) window.requestAnimationFrame(renderNow);
+    else setTimeout(renderNow,16);
   }
-  function scrollSubsToBottom(){
+  function scrollToBottom(){
+    programmaticScrollUntil=Date.now()+120;
     subs.scrollTop=subs.scrollHeight;
   }
-  function render(){
-    var shown=displayedItems();
-    var keepScroll=paused?subs.scrollTop:null;
-    subs.innerHTML="";
-    if(notice){
-      var n=document.createElement("div");
-      n.className="card notice"+(notice.warn?" warn":"");
-      n.setAttribute("data-kind","notice");
-      n.textContent=notice.text;
-      subs.appendChild(n);
-    }
-    if(!shown.length&&!notice){
-      var d=document.createElement("div");
-      d.className="empty";
-      d.setAttribute("data-kind","empty");
-      d.innerHTML=active
-        ? "In ascolto… fai partire il video in inglese.<br>Volume alto, niente cuffie."
-        : "Qui compariranno i sottotitoli in italiano mentre il video parla, aggiornati in diretta, senza aspettare la fine della frase.<br>Volume del telefono alto, niente cuffie: ascolto dal microfono.";
-      subs.appendChild(d);
-    }else{
-      var cls=["old3","old2","old1","new"];
-      var offset=4-shown.length;
-      shown.forEach(function(item,i){
-        var c=document.createElement("div");
-        c.className="card "+cls[offset+i]+(item.live?" live":"")+(item.warn?" warn":"");
-        c.setAttribute("data-kind",i===shown.length-1?"current":"old");
-        c.textContent=item.text;
-        subs.appendChild(c);
-      });
-    }
-    // Follow the speech: always land on the newest line. While paused
-    // she may have scrolled back to read, so keep her place instead.
-    if(paused&&keepScroll!==null) subs.scrollTop=keepScroll;
-    else scrollSubsToBottom();
+  function updateUltime(){
+    var show=!pinned&&!paused&&(completed||displayedLive.italian);
+    ultimeBtn.hidden=!show;
   }
-  window.addEventListener("resize",render);
-  pauseBtn.addEventListener("click",function(){
-    if(!paused){
-      frozenDisplay=displayedItems(); // freeze exactly what she is reading
-      paused=true;
-    }else{
-      paused=false;
-      frozenDisplay=null;             // catch up with the live subtitles
+  function renderNow(){
+    renderPending=false;
+    if(paused) return; // frozen while she reads; resume catches up
+    if(completed!==renderedDone){doneText.textContent=completed;renderedDone=completed;}
+    var live=displayedLive.italian
+      ? (completed?" ":"")+displayedLive.italian : "";
+    if(live!==renderedLive){liveText.textContent=live;renderedLive=live;}
+    var empty="";
+    if(!completed&&!displayedLive.italian&&!notice){
+      empty=active
+        ? "In ascolto… fai partire il video in inglese. Volume alto, niente cuffie."
+        : "Qui scorreranno i sottotitoli in italiano mentre il video parla, in un unico testo che segue la voce. Volume del telefono alto, niente cuffie: ascolto dal microfono.";
     }
+    if(empty!==renderedEmpty){emptyText.textContent=empty;renderedEmpty=empty;}
+    var n=notice||"";
+    if(n!==renderedNotice){
+      noticeEl.textContent=n;
+      noticeEl.hidden=!n;
+      renderedNotice=n;
+    }
+    // Always pinned to the latest words, unless she scrolled back.
+    if(pinned) scrollToBottom();
+    updateUltime();
+  }
+  subs.addEventListener("scroll",function(){
+    if(Date.now()<programmaticScrollUntil) return; // our own scrolling
+    var distance=subs.scrollHeight-subs.scrollTop-subs.clientHeight;
+    pinned=distance<56;
+    updateUltime();
+  });
+  ultimeBtn.addEventListener("click",function(){
+    pinned=true;
+    scrollToBottom();
+    updateUltime();
+  });
+  window.addEventListener("resize",function(){ if(pinned) scheduleRender(); });
+
+  pauseBtn.addEventListener("click",function(){
+    paused=!paused;
     pauseBtn.setAttribute("aria-pressed",paused?"true":"false");
     pauseBtn.textContent=paused?"▶ Riprendi":"⏸ Pausa";
-    render();
+    if(!paused) pinned=true; // catch up with the latest words
+    updateUltime();
+    scheduleRender();
   });
-  clearBtn.addEventListener("click",function(){
+  function clearFlow(){
     generation++;
-    items=[];
-    if(activeUtterance) activeUtterance.cleared=true; // don't resurrect this phrase
-    cancelProvisional();
-    lockedQueued={}; lockedPending=[];
-    if(paused) frozenDisplay=[];
+    completed="";
+    displayedLive={segId:0,italian:"",tailStart:0,words:0};
+    if(currentSeg) clearedKey=currentSeg.key;
+    currentSeg=null;
+    finalQueue=[]; pendingProv=null;
+    if(inFlight) abandonInFlight();
     notice=null;
-    render();
-  });
+    pinned=true;
+    renderedDone=null; renderedLive=null; renderedEmpty=null; renderedNotice=null;
+    if(paused){ var was=paused; paused=false; renderNow(); paused=was; }
+    else scheduleRender();
+  }
+  clearBtn.addEventListener("click",clearFlow);
 
-  // --- chunking: short pieces, so translation follows the speech ---
-  // A live piece is translated as it grows, roughly word by word, and
-  // locked after roughly 4-7 words or at a sentence end. Because the
-  // words were already shown live, locking never pops a new phrase in.
+  // --- words ---
   function wordsOf(text){
     var clean=String(text||"").replace(/\s+/g," ").trim();
     return clean?clean.split(" "):[];
   }
-  function normWord(w){
-    return w.toLowerCase().replace(/[^a-z0-9']/g,"");
+  function normWord(w){ return w.toLowerCase().replace(/[^a-z0-9']/g,""); }
+  function isWordPrefix(prefix,text){
+    var a=wordsOf(prefix),b=wordsOf(text);
+    if(a.length>b.length) return false;
+    for(var i=0;i<a.length;i++) if(normWord(a[i])!==normWord(b[i])) return false;
+    return true;
   }
-  var CONJUNCTIONS={and:1,but:1,so:1,because:1,when:1,while:1,if:1,then:1,or:1,which:1,that:1};
-  function chooseCut(words){
-    // words.length > 7: cut after 4-6 words, preferring punctuation or
-    // a conjunction starting the next chunk; leave at least 2 words over.
-    var maxCut=Math.min(6,words.length-2);
-    var best=5,bestScore=-Infinity;
-    for(var cut=4;cut<=maxCut;cut++){
-      var prev=words[cut-1],next=words[cut]||"";
-      var score=-Math.abs(cut-5);
-      if(/[.!?…]["')\]]*$/.test(prev)) score+=10;
-      else if(/[,;:]$/.test(prev)) score+=6;
-      if(CONJUNCTIONS[normWord(next)]) score+=5;
-      if(CONJUNCTIONS[normWord(prev)]) score-=4;
-      if(score>bestScore){bestScore=score;best=cut;}
+  function appendCompleted(italian){
+    var text=String(italian||"").trim();
+    if(!text) return;
+    if(completed&&!/[\s]$/.test(completed)&&!/^[,.;:!?…]/.test(text)) completed+=" ";
+    completed+=text;
+    if(completed.length>MAX_COMPLETED){
+      var cut=completed.length-KEEP_COMPLETED;
+      var at=completed.indexOf(" ",cut);
+      completed="… "+completed.slice(at>=0?at+1:cut);
     }
-    return best;
   }
-  function findSentenceCut(words){
-    // First sentence end worth locking (>=3 words, <=7); 0 = none.
-    for(var i=0;i<words.length;i++){
-      if(/[.!?…]["')\]]*$/.test(words[i])){
-        var p=i+1;
-        if(p<3) continue;          // too tiny: merge with the next sentence
-        return p<=7?p:0;           // long sentence: chooseCut handles it
-      }
-    }
-    return 0;
-  }
-  function splitPhrase(text){
-    // Final-text chunking (also used by tests): same rules as live mode.
-    var words=wordsOf(text),out=[],guard=0;
-    while(words.length&&guard++<50){
-      var sc=findSentenceCut(words);
-      if(sc&&sc<words.length){out.push(words.slice(0,sc).join(" "));words=words.slice(sc);continue;}
-      if(words.length>7){var cut=chooseCut(words);out.push(words.slice(0,cut).join(" "));words=words.slice(cut);continue;}
-      out.push(words.join(" "));words=[];
-    }
-    return out;
+  function warnInFlow(msg){
+    if(Date.now()-lastWarnAt<20000) return;
+    lastWarnAt=Date.now();
+    appendCompleted(msg);
   }
 
-  // --- translation chain ---
-  // 1) Chrome's built-in Translator when ready (on-device);
-  // 2) Google Translate web endpoint; 3) MyMemory en|it.
-  // If the built-in translator is unavailable or still downloading, the
-  // online fallback starts immediately: the microphone and the subtitles
-  // are never blocked waiting for it. Results are cached, identical
-  // in-flight requests are coalesced, and stale provisional responses
-  // are dropped in runProvisional without rewinding the live line.
-  var inFlightTranslations={};
-  var lastTranslationSource="";
-  var TRANSLATION_QUOTA_MSG=
-    "⚠ Traduzione online momentaneamente non disponibile: limite raggiunto. "+
-    "Continuo ad ascoltare e riprovo con la prossima frase.";
-  var TRANSLATION_FAIL_MSG=
-    "⚠ Non sono riuscita a tradurre questa frase. Continuo ad ascoltare "+
-    "e riprovo con la prossima.";
+  // --- translation backends ---
   function translationError(kind){
     var err=new Error(kind);
     if(kind==="quota") err.quota=true;
     return err;
   }
-  function isQuotaError(err){ return !!(err&&err.quota); }
-  function abortError(){
-    var err=new Error("aborted"); err.name="AbortError"; return err;
-  }
-  function fetchJson(url,timeoutMs,signal){
-    // Timeout and caller abort both cancel the request: a stale live
-    // translation must never hold up the newest words. A timeout is
-    // reported as such (so the fallback runs); a caller abort stays an
-    // AbortError (so no fallback request is wasted on stale text).
-    if(signal&&signal.aborted) return Promise.reject(abortError());
-    var controller=(typeof AbortController!=="undefined")?new AbortController():null;
-    var timer=null, timedOut=false, onAbort=null;
-    if(controller){
-      timer=setTimeout(function(){
-        timedOut=true;
-        try{controller.abort();}catch(e){}
-      },timeoutMs||4000);
-      if(signal&&signal.addEventListener){
-        onAbort=function(){try{controller.abort();}catch(e){}};
-        signal.addEventListener("abort",onAbort);
-      }
-    }
-    var opts={method:"GET",headers:{"Accept":"application/json"}};
-    if(controller) opts.signal=controller.signal;
-    else if(signal) opts.signal=signal;
-    function cleanup(){
-      if(timer) clearTimeout(timer);
-      if(signal&&onAbort&&signal.removeEventListener){
-        signal.removeEventListener("abort",onAbort);
-      }
-    }
-    return fetch(url,opts).then(function(res){
-      cleanup();
-      if(res.status===429||res.status===403) throw translationError("quota");
-      if(!res.ok) throw translationError("http-"+res.status);
-      return res.json();
-    },function(err){
-      cleanup();
-      if(timedOut) throw translationError("timeout");
-      throw err;
-    });
+  function fetchJson(url,signal){
+    return fetch(url,{method:"GET",headers:{"Accept":"application/json"},signal:signal})
+      .then(function(res){
+        if(res.status===429||res.status===403) throw translationError("quota");
+        if(!res.ok) throw translationError("http-"+res.status);
+        return res.json();
+      });
   }
   function translateGoogle(text,signal){
     var url="https://translate.googleapis.com/translate_a/single"+
       "?client=gtx&sl=en&tl=it&dt=t&q="+encodeURIComponent(text);
-    return fetchJson(url,3500,signal).then(function(data){
+    return fetchJson(url,signal).then(function(data){
       if(!data||!Array.isArray(data[0])) throw translationError("google-format");
-      var out=data[0].map(function(part){
-        return part&&part[0]?part[0]:"";
-      }).join("").trim();
+      var out=data[0].map(function(p){return p&&p[0]?p[0]:"";}).join("").trim();
       if(!out) throw translationError("google-empty");
-      lastTranslationSource="google";
       return out;
     });
   }
   function translateMyMemory(text,signal){
     var url="https://api.mymemory.translated.net/get?q="+
       encodeURIComponent(text)+"&langpair="+encodeURIComponent("en|it");
-    return fetchJson(url,5000,signal).then(function(data){
+    return fetchJson(url,signal).then(function(data){
       var status=data?Number(data.responseStatus):0;
       var out=(data&&data.responseData)
         ? String(data.responseData.translatedText||"").trim() : "";
-      var details=String((data&&data.responseDetails)||"");
       if((data&&data.quotaFinished)||status===403||status===429||
-         /^MYMEMORY WARNING/i.test(out)||
-         /YOU USED ALL AVAILABLE/i.test(out)||
-         /QUERY LENGTH LIMIT EXCEEDED/i.test(out+" "+details)){
+         /^MYMEMORY WARNING/i.test(out)||/YOU USED ALL AVAILABLE/i.test(out)){
         throw translationError("quota");
       }
       if(status&&status!==200) throw translationError("mymemory-"+status);
       if(!out) throw translationError("mymemory-empty");
-      lastTranslationSource="mymemory";
       return out;
     });
   }
-  function translateOnline(text,signal){
-    return translateGoogle(text,signal).catch(function(googleErr){
-      if(googleErr&&googleErr.name==="AbortError") throw googleErr;
-      return translateMyMemory(text,signal).catch(function(mmErr){
-        if(mmErr&&mmErr.name==="AbortError") throw mmErr;
-        if(isQuotaError(mmErr)||isQuotaError(googleErr)){
-          throw translationError("quota");
-        }
-        throw translationError("online-unavailable");
-      });
-    });
-  }
-  function translate(text,signal){
-    var key=text.toLowerCase();
-    if(memo[key]) return Promise.resolve(memo[key]);
-    var existing=inFlightTranslations[key];
-    if(existing){
-      // Reuse the identical request already running, unless it was
-      // abandoned as stale: then start a fresh one for the latest text.
-      if(!(existing.signal&&existing.signal.aborted)) return existing.promise;
-      delete inFlightTranslations[key];
-    }
-    var gen=generation;
-    var attempt;
+  function translateText(text,signal,isFinal){
+    requestCount++;
     if(translateOverride){
-      attempt=Promise.resolve().then(function(){
-        return translateOverride(text,signal);
-      });
-    }else if(translator){
-      attempt=Promise.resolve().then(function(){
-        return translator.translate(text);
-      }).then(function(t){
-        lastTranslationSource="chrome";
-        return t;
-      }).catch(function(err){
-        if(err&&err.name==="AbortError") throw err;
-        return translateOnline(text,signal);
-      });
-    }else{
-      attempt=translateOnline(text,signal);
+      return Promise.resolve().then(function(){return translateOverride(text,signal);});
     }
-    var shared=attempt.then(function(t){
-      var clean=String(t||"").trim();
-      if(!clean) throw translationError("empty-translation");
-      if(gen===generation) memo[key]=clean;
-      return clean;
-    });
-    var entry={promise:shared,signal:signal||null};
-    inFlightTranslations[key]=entry;
-    var cleanup=function(){
-      if(inFlightTranslations[key]===entry) delete inFlightTranslations[key];
+    var online=function(){
+      return translateGoogle(text,signal).catch(function(err){
+        if(err&&err.name==="AbortError") throw err;
+        if(!isFinal) throw err; // live tail: next words retry, no double wait
+        return translateMyMemory(text,signal).catch(function(mmErr){
+          if(mmErr&&mmErr.name==="AbortError") throw mmErr;
+          if((mmErr&&mmErr.quota)||(err&&err.quota)) throw translationError("quota");
+          throw translationError("online-unavailable");
+        });
+      });
     };
-    shared.then(cleanup,cleanup);
-    return shared;
+    if(translator){
+      return Promise.resolve().then(function(){return translator.translate(text);})
+        .catch(function(err){
+          if(err&&err.name==="AbortError") throw err;
+          return online();
+        });
+    }
+    return online();
+  }
+  function cacheGet(text){ return memo[text.toLowerCase()]||null; }
+  function cacheSet(text,italian){
+    var key=text.toLowerCase();
+    if(!memo[key]) memoCount++;
+    memo[key]=italian;
+    if(memoCount>250){memo={};memoCount=0;memo[key]=italian;memoCount=1;}
   }
 
-  // --- chunk cards ---
-  function findItem(key){
-    for(var i=0;i<items.length;i++) if(items[i].key===key) return items[i];
-    return null;
-  }
-  function upsertItem(utt,index,english,locked){
-    var key=utt.id+":"+index;
-    var item=findItem(key);
-    var memoHit=memo[english.toLowerCase()];
-    if(!item){
-      item={key:key,utteranceId:utt.id,index:index,english:english,
-            italian:memoHit||null,italianFor:memoHit?english:"",
-            locked:locked,warn:false};
-      items.push(item);
-    }else{
-      item.english=english;
-      item.locked=locked;
-      if(memoHit&&item.italianFor!==english){
-        item.italian=memoHit; item.italianFor=english; item.warn=false;
-      }
+  // --- scheduler: one in flight, newest first, backoff on trouble ---
+  function kick(){
+    if(inFlight||schedulerTimer) return;
+    if(!finalQueue.length&&!pendingProv) return;
+    var delay=Math.max(0,nextAllowedAt-Date.now());
+    if(delay>0){
+      schedulerTimer=setTimeout(function(){schedulerTimer=null;kick();},delay);
+      return;
     }
-    return item;
+    startNext();
   }
-  function removeUtteranceItems(utt,fromIndex){
-    items=items.filter(function(item){
-      return !(item.utteranceId===utt.id&&item.index>=fromIndex);
-    });
-  }
-  function abortProvJob(job){
+  function abandonInFlight(){
+    var job=inFlight;
+    if(!job) return;
     job.abandoned=true;
+    if(job.timer) clearTimeout(job.timer);
     if(job.controller){try{job.controller.abort();}catch(e){}}
+    inFlight=null;
   }
-  function cancelProvisional(){
-    if(provTimer){clearTimeout(provTimer);provTimer=null;}
-    pendingProv=null;
-    provSeq++;
-    provInFlight.forEach(abortProvJob);
-    provInFlight=[];
-    shownProvKey=""; shownProvWords=0;
-  }
-  function isWordPrefix(prefix,text){
-    // True when every word of prefix matches the start of text, so a
-    // translation of the shorter text is still a valid partial line.
-    var a=wordsOf(prefix),b=wordsOf(text);
-    if(a.length>b.length) return false;
-    for(var i=0;i<a.length;i++){
-      if(normWord(a[i])!==normWord(b[i])) return false;
-    }
-    return true;
-  }
-  function cancelProvisionalIfStale(item){
-    // Recognition revised the words: drop live jobs that no longer
-    // match. Jobs that are a word-prefix of the current text stay:
-    // their reply is still a useful partial line.
-    if(pendingProv&&pendingProv.key===item.key&&
-       !isWordPrefix(pendingProv.english,item.english)){
+  function startNext(){
+    var job=null;
+    if(finalQueue.length){
+      var jobs=finalQueue; finalQueue=[];
+      job={type:"final",jobs:jobs,
+           text:jobs.map(function(j){return j.text;}).join(" ")};
+    }else if(pendingProv){
+      job={type:"prov",text:pendingProv.text,segId:pendingProv.segId,
+           tailStart:pendingProv.tailStart,words:pendingProv.words};
       pendingProv=null;
     }
-    provInFlight=provInFlight.filter(function(job){
-      if(job.key===item.key&&!isWordPrefix(job.english,item.english)){
-        abortProvJob(job);
-        return false;
-      }
-      return true;
-    });
+    if(!job) return;
+    var cached=cacheGet(job.text);
+    if(cached){ applyJob(job,cached); kick(); return; }
+    job.startedAt=Date.now();
+    job.abandoned=false; job.settled=false;
+    job.controller=(typeof AbortController!=="undefined")?new AbortController():null;
+    inFlight=job;
+    nextAllowedAt=Math.max(nextAllowedAt,job.startedAt+MIN_INTERVAL);
+    var gen=generation;
+    job.timer=setTimeout(function(){
+      if(job.settled||job.abandoned) return;
+      job.settled=true;
+      abandonInFlight();
+      failJob(job,translationError("timeout"),gen);
+    },job.type==="final"?FINAL_TIMEOUT:PROV_TIMEOUT);
+    translateText(job.text,job.controller?job.controller.signal:null,
+                  job.type==="final")
+      .then(function(italian){
+        if(job.settled||job.abandoned) return;
+        job.settled=true;
+        clearTimeout(job.timer);
+        if(inFlight===job) inFlight=null;
+        if(gen!==generation){kick();return;}
+        var clean=String(italian||"").trim();
+        if(!clean){failJob(job,translationError("empty"),gen);return;}
+        backoffMs=0;
+        cacheSet(job.text,clean);
+        applyJob(job,clean);
+        kick();
+      },function(err){
+        if(job.settled||job.abandoned) return;
+        job.settled=true;
+        clearTimeout(job.timer);
+        if(inFlight===job) inFlight=null;
+        if(gen!==generation){kick();return;}
+        if(err&&err.name==="AbortError"){kick();return;}
+        failJob(job,err,gen);
+      });
   }
-
-  // Locked chunks translate a few at a time, separately from the live
-  // chunk, so one slow request never queues up all the phrases behind
-  // it. Display order is by card, whatever order replies arrive in.
-  function scheduleLocked(item){
-    if(!item||!item.locked) return;
-    var memoHit=memo[item.english.toLowerCase()];
-    if(memoHit){
-      item.italian=memoHit; item.italianFor=item.english; item.warn=false;
-      render(); return;
+  function failJob(job,err,gen){
+    if(gen!==generation){kick();return;}
+    backoffMs=backoffMs?Math.min(4000,backoffMs*2):700;
+    if(err&&err.quota) backoffMs=Math.max(backoffMs,3000);
+    nextAllowedAt=Math.max(nextAllowedAt,Date.now()+backoffMs);
+    if(active) setStatus("Traduzione lenta, riprovo…","warn");
+    if(job.type==="final"){
+      warnInFlow(err&&err.quota
+        ? "⚠ Traduzione online momentaneamente non disponibile: limite raggiunto. Continuo ad ascoltare."
+        : "⚠ Non sono riuscita a tradurre una frase. Continuo ad ascoltare.");
+      clearLiveForJobs(job.jobs);
+      scheduleRender();
+    }else if(currentSeg&&job.segId===currentSeg.id&&!pendingProv&&
+             currentSeg.tailEnglish===job.text){
+      // Retry the same live tail after the pause, unless newer
+      // speech has already replaced it.
+      pendingProv={text:job.text,segId:job.segId,
+                   tailStart:job.tailStart,words:job.words};
     }
-    if(item.italianFor===item.english&&item.italian&&!item.warn) return;
-    if(lockedQueued[item.key]) return;
-    lockedQueued[item.key]=true;
-    lockedPending.push({key:item.key,gen:generation});
-    pumpLocked();
+    kick();
   }
-  function pumpLocked(){
-    while(lockedActive<LOCKED_PARALLEL&&lockedPending.length){
-      var job=lockedPending.shift();
-      delete lockedQueued[job.key];
-      if(job.gen!==generation) continue;
-      var current=findItem(job.key);
-      if(!current||!current.locked) continue;
-      if(current.italianFor===current.english&&current.italian&&!current.warn) continue;
-      lockedActive++;
-      runLocked(job,current);
-    }
-  }
-  function runLocked(job,current){
-    var gen=job.gen,key=job.key,english=current.english;
-    var controller=(typeof AbortController!=="undefined")?new AbortController():null;
-    translate(english,controller?controller.signal:null).then(function(it){
-      if(gen!==generation) return;
-      var cur=findItem(key); if(!cur) return;
-      if(cur.english===english){
-        cur.italian=it; cur.italianFor=english; cur.warn=false; render();
-      }else{
-        scheduleLocked(cur);
-      }
-    }).catch(function(err){
-      if(gen!==generation) return;
-      var cur=findItem(key); if(!cur) return;
-      if(cur.english!==english){scheduleLocked(cur);return;}
-      if(err&&err.name==="AbortError"){
-        // The shared request was abandoned as stale live text; this
-        // finished phrase still needs its translation, so retry it.
-        scheduleLocked(cur); return;
-      }
-      // Translation failure is always visible, in Italian, never silent.
-      cur.italian=isQuotaError(err)
-        ? TRANSLATION_QUOTA_MSG : TRANSLATION_FAIL_MSG;
-      cur.warn=true; render();
-    }).then(function(){
-      lockedActive--;
-      pumpLocked();
-    });
-  }
-
-  // Live chunk: translate while speech is still arriving, roughly
-  // word by word. Every new word schedules a request almost at once
-  // (a short 60 ms coalescing pause, then a light throttle between
-  // request starts); up to two requests run in parallel so a slow
-  // reply never blocks the newer words behind it. Each reply is
-  // shown as soon as it lands, even if the spoken line has already
-  // grown past it, as long as it covers at least as many words as
-  // the partial line already on screen: the subtitle grows word by
-  // word following the scene instead of popping in per phrase.
-  function scheduleProvisional(item){
-    if(!item||item.locked) return;
-    var memoHit=memo[item.english.toLowerCase()];
-    if(memoHit){
-      item.italian=memoHit; item.italianFor=item.english; item.warn=false;
-      if(shownProvKey!==item.key){shownProvKey=item.key;shownProvWords=0;}
-      shownProvWords=Math.max(shownProvWords,wordsOf(item.english).length);
-      render(); return;
-    }
-    pendingProv={key:item.key,english:item.english,utteranceId:item.utteranceId};
-    if(!provTimer) provTimer=setTimeout(runProvisional,60);
-    // otherwise keep the existing deadline: continuous speech must
-    // not keep postponing the translation.
-  }
-  function runProvisional(){
-    provTimer=null;
-    if(!pendingProv) return;
-    // Same text already in flight: nothing new to ask.
-    for(var i=0;i<provInFlight.length;i++){
-      if(provInFlight[i].key===pendingProv.key&&
-         provInFlight[i].english===pendingProv.english){
-        pendingProv=null; return;
-      }
-    }
-    if(provInFlight.length>=PROV_PARALLEL){
-      var oldest=provInFlight[0];
-      var age=Date.now()-oldest.startedAt;
-      if(age>PROV_ABANDON_MS){
-        // Stuck request: abandon it so newer words are not blocked.
-        abortProvJob(oldest);
-        provInFlight.shift();
-      }else{
-        // Latest stays pending: a completion starts it immediately,
-        // and if both requests are still stuck past the limit we
-        // abandon the oldest then instead of waiting for it.
-        provTimer=setTimeout(runProvisional,PROV_ABANDON_MS+10-age);
+  function clearLiveForJobs(jobs){
+    for(var i=0;i<jobs.length;i++){
+      if(displayedLive.segId===jobs[i].segId&&
+         displayedLive.tailStart<jobs[i].commitUpTo){
+        displayedLive={segId:0,italian:"",tailStart:0,words:0};
         return;
       }
     }
-    var sinceLast=Date.now()-lastProvStartedAt;
-    if(lastProvStartedAt&&sinceLast<PROV_MIN_INTERVAL){
-      // Throttle online requests; the latest text stays pending.
-      provTimer=setTimeout(runProvisional,PROV_MIN_INTERVAL-sinceLast);
+  }
+  function applyJob(job,italian){
+    if(job.type==="final"){
+      appendCompleted(italian);
+      clearLiveForJobs(job.jobs);
+    }else{
+      // Show it only if it still matches the start of the spoken
+      // tail and does not rewind what is already on screen.
+      if(!currentSeg||job.segId!==currentSeg.id) return;
+      if(!isWordPrefix(job.text,currentSeg.tailEnglish)) return;
+      if(displayedLive.segId===job.segId&&
+         displayedLive.tailStart===job.tailStart&&
+         job.words<displayedLive.words) return;
+      displayedLive={segId:job.segId,italian:italian,
+                     tailStart:job.tailStart,words:job.words};
+    }
+    scheduleRender();
+  }
+  function enqueueFinal(text,segId,commitUpTo){
+    text=String(text||"").trim();
+    if(!text) return;
+    finalQueue.push({text:text,segId:segId,commitUpTo:commitUpTo});
+    // A finished phrase supersedes a stale live request for the
+    // same speech: skip ahead instead of waiting behind it.
+    if(inFlight&&inFlight.type==="prov"&&
+       (inFlight.segId===segId||Date.now()-inFlight.startedAt>STALE_ABORT_MS)){
+      abandonInFlight();
+      nextAllowedAt=Math.min(nextAllowedAt,Date.now());
+    }
+    kick();
+  }
+  function queueProvisional(){
+    if(!currentSeg||!currentSeg.tailEnglish) return;
+    var tail=currentSeg.tailEnglish;
+    var cached=cacheGet(tail);
+    if(cached){
+      applyJob({type:"prov",text:tail,segId:currentSeg.id,
+                tailStart:currentSeg.committedWords,
+                words:wordsOf(tail).length},cached);
       return;
     }
-    var job=pendingProv; pendingProv=null;
-    job.seq=++provSeq;
-    job.startedAt=Date.now();
-    job.wordCount=wordsOf(job.english).length;
-    job.abandoned=false;
-    lastProvStartedAt=job.startedAt;
-    job.controller=(typeof AbortController!=="undefined")?new AbortController():null;
-    provInFlight.push(job);
-    lastProvEnglish=job.english;
-    lastProvKey=job.key;
-    var gen=generation;
-    translate(job.english,job.controller?job.controller.signal:null).then(function(it){
-      if(gen!==generation||job.abandoned) return; // stale response
-      lastProvDuration=Date.now()-job.startedAt;
-      var item=findItem(job.key);
-      if(!item) return;
-      // Show it if it still matches the start of the spoken line and
-      // does not rewind the partial line already on screen.
-      if(!isWordPrefix(job.english,item.english)) return;
-      if(shownProvKey===job.key&&job.wordCount<shownProvWords) return;
-      // Never rewind a finished phrase that is already fully shown.
-      if(item.locked&&item.italianFor===item.english&&
-         job.english!==item.english) return;
-      shownProvKey=job.key;
-      shownProvWords=job.wordCount;
-      item.italian=it;
-      item.italianFor=job.english; // exact only if the line stopped here
-      item.warn=false;
-      render();
-    }).catch(function(err){
-      // A failed live request never replaces the subtitle with an
-      // error card: newer words are already on their way, and the
-      // locked phrase still surfaces a persistent failure in Italian.
-      if(gen!==generation||job.abandoned) return;
-      if(err&&err.name==="AbortError") return;
-      // Ease off briefly so a struggling translation service is not
-      // hammered word after word; listening carries on regardless.
-      lastProvStartedAt=Math.max(lastProvStartedAt,Date.now()+600);
-    }).then(function(){
-      var at=provInFlight.indexOf(job);
-      if(at>=0) provInFlight.splice(at,1);
-      if(pendingProv) runProvisional();
-    });
+    // Only the newest tail is ever pending: old text is replaced,
+    // never queued behind the voice.
+    pendingProv={text:tail,segId:currentSeg.id,
+                 tailStart:currentSeg.committedWords,
+                 words:wordsOf(tail).length};
+    if(inFlight&&inFlight.type==="prov"&&inFlight.text!==tail&&
+       Date.now()-inFlight.startedAt>STALE_ABORT_MS){
+      abandonInFlight(); // stuck on old words: jump to the newest
+      nextAllowedAt=Math.min(nextAllowedAt,Date.now());
+    }
+    kick();
   }
 
-  function lockChunk(utt,chunkWords){
-    var english=chunkWords.join(" ");
-    var index=utt.lockedChunks.length;
-    utt.lockedChunks.push(english);
-    utt.lockedWordCount+=chunkWords.length;
-    var item=upsertItem(utt,index,english,true);
-    cancelProvisionalIfStale(item);
-    scheduleLocked(item);
-    return item;
+  // --- speech segments ---
+  function newSeg(key){
+    return {id:++segCounter,key:key,fullEnglish:"",tailEnglish:"",
+            committedWords:0};
   }
-  function processUtterance(utt,text,isFinal){
-    utt.fullEnglish=text;
-    if(utt.cleared) return;
+  function updateSeg(seg,text){
+    seg.fullEnglish=text;
     var words=wordsOf(text);
-    // If recognition revised already-locked words, rebuild this utterance.
-    if(utt.lockedWordCount>0){
-      var lockedWords=wordsOf(utt.lockedChunks.join(" "));
-      var mismatch=words.length<utt.lockedWordCount;
-      for(var i=0;!mismatch&&i<lockedWords.length;i++){
-        if(normWord(words[i])!==normWord(lockedWords[i])) mismatch=true;
-      }
-      if(mismatch){
-        removeUtteranceItems(utt,0);
-        utt.lockedChunks=[]; utt.lockedWordCount=0;
-      }
-    }
-    var remainder=words.slice(utt.lockedWordCount);
-    var guard=0;
-    while(remainder.length&&guard++<50){
-      var sc=findSentenceCut(remainder);
-      if(sc&&sc<remainder.length){
-        lockChunk(utt,remainder.slice(0,sc));
-        remainder=remainder.slice(sc);
-        continue;
-      }
-      if(remainder.length>7){
-        var cut=chooseCut(remainder);
-        lockChunk(utt,remainder.slice(0,cut));
-        remainder=remainder.slice(cut);
-        continue;
-      }
-      break;
-    }
-    if(remainder.length){
-      if(isFinal){
-        // The live card becomes the final card in place: no duplicate.
-        lockChunk(utt,remainder);
-        utt.currentEnglish="";
-      }else{
-        utt.currentEnglish=remainder.join(" ");
-        var item=upsertItem(utt,utt.lockedChunks.length,utt.currentEnglish,false);
-        scheduleProvisional(item);
-      }
+    // Very long segment: commit the older part into the flow and
+    // keep only the last few words as the live tail, so requests
+    // stay small and fast. The live text stays on screen until the
+    // committed part lands, so nothing blanks out.
+    if(words.length-seg.committedWords>14){
+      var commitUpTo=words.length-6;
+      var chunk=words.slice(seg.committedWords,commitUpTo).join(" ");
+      seg.committedWords=commitUpTo;
+      seg.tailEnglish=words.slice(seg.committedWords).join(" ");
+      enqueueFinal(chunk,seg.id,commitUpTo);
     }else{
-      utt.currentEnglish="";
-      removeUtteranceItems(utt,utt.lockedChunks.length);
+      seg.tailEnglish=words.slice(seg.committedWords).join(" ");
     }
-    render();
-  }
-  function newUtterance(key){
-    return {id:++utteranceCounter,key:key,fullEnglish:"",currentEnglish:"",
-            lockedChunks:[],lockedWordCount:0,cleared:false};
+    queueProvisional();
   }
   function normFinal(text){
     return text.toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
@@ -825,19 +637,26 @@
     var norm=normFinal(text);
     return !!norm&&norm===lastFinalNorm&&Date.now()-lastFinalAt<5000;
   }
-  function recordFinal(text){
-    lastFinalNorm=normFinal(text);
-    lastFinalAt=Date.now();
-  }
-  function finalizeActiveUtterance(){
-    if(!activeUtterance) return;
-    var utt=activeUtterance;
-    activeUtterance=null;
-    if(!utt.fullEnglish) return;
-    if(utt.cleared){ processUtterance(utt,utt.fullEnglish,true); return; }
-    if(seenFinal(utt.fullEnglish)) return;
-    recordFinal(utt.fullEnglish);
-    processUtterance(utt,utt.fullEnglish,true);
+  function finalizeSeg(seg,finalText){
+    var text=String(finalText||seg.fullEnglish||"").trim();
+    if(!text) return;
+    if(seenFinal(text)) return;
+    lastFinalNorm=normFinal(text); lastFinalAt=Date.now();
+    var words=wordsOf(text);
+    var tail=words.slice(seg.committedWords).join(" ");
+    if(!tail) return;
+    // If the live tail already shows exactly this text translated,
+    // freeze it into the flow at once: no extra request, no wait.
+    if(displayedLive.segId===seg.id&&
+       displayedLive.tailStart===seg.committedWords&&
+       displayedLive.words===wordsOf(tail).length&&
+       cacheGet(tail)===displayedLive.italian){
+      appendCompleted(displayedLive.italian);
+      displayedLive={segId:0,italian:"",tailStart:0,words:0};
+      scheduleRender();
+      return;
+    }
+    enqueueFinal(tail,seg.id,Infinity);
   }
   function handleResults(ev){
     var startIndex=(typeof ev.resultIndex==="number")?ev.resultIndex:0;
@@ -847,37 +666,29 @@
       if(!text) continue;
       noteEvent("result");
       var key=sessionId+":"+i;
-      if(activeUtterance&&activeUtterance.key!==key){
-        finalizeActiveUtterance(); // previous segment ended without a final
-      }
+      if(key===clearedKey&&!res.isFinal) continue;
       if(res.isFinal){
-        var utt=activeUtterance||newUtterance(key);
-        activeUtterance=null;
-        if(utt.cleared){
-          processUtterance(utt,text,true);
-        }else if(!seenFinal(text)){
-          recordFinal(text);
-          processUtterance(utt,text,true);
-        }
-        // else: same final delivered twice by a restart — ignore it.
+        if(key===clearedKey){clearedKey="";continue;}
+        var seg=(currentSeg&&currentSeg.key===key)?currentSeg:newSeg(key);
+        if(currentSeg&&currentSeg!==seg) finalizeSeg(currentSeg);
+        currentSeg=null;
+        finalizeSeg(seg,text);
       }else{
-        if(!activeUtterance) activeUtterance=newUtterance(key);
-        if(text!==activeUtterance.fullEnglish){
-          processUtterance(activeUtterance,text,false);
+        if(currentSeg&&currentSeg.key!==key){
+          finalizeSeg(currentSeg); // previous segment ended quietly
+          currentSeg=null;
         }
+        if(!currentSeg) currentSeg=newSeg(key);
+        if(text!==currentSeg.fullEnglish) updateSeg(currentSeg,text);
       }
     }
   }
 
   function prepareTranslator(){
-    // Called from the Start tap: Chrome may need that gesture to download
-    // the en->it language pack. This never blocks listening and never
-    // shows an "unavailable" box: while it prepares, and if it turns out
-    // unavailable (as on Cinzia's phone), the online fallback translates.
-    if(translateOverride||translator){
-      translatorState="ready";
-      return Promise.resolve();
-    }
+    // From the Start tap; never blocks listening. If Chrome's
+    // built-in translator is unavailable (as on Cinzia's phone),
+    // the online fallback translates from the first word.
+    if(translateOverride||translator){translatorState="ready";return Promise.resolve();}
     if(translatorReady) return translatorReady;
     if(!("Translator" in window)||!window.Translator||
        typeof window.Translator.availability!=="function"||
@@ -887,22 +698,14 @@
     }
     translatorState="preparing";
     translatorReady=window.Translator.availability({
-      sourceLanguage:"en", targetLanguage:"it"
+      sourceLanguage:"en",targetLanguage:"it"
     }).then(function(avail){
-      if(avail==="unavailable"||avail==="no"){
-        throw translationError("translator-unavailable");
-      }
-      return window.Translator.create({
-        sourceLanguage:"en", targetLanguage:"it"
-      });
+      if(avail==="unavailable"||avail==="no") throw translationError("translator-unavailable");
+      return window.Translator.create({sourceLanguage:"en",targetLanguage:"it"});
     }).then(function(t){
-      translator=t;
-      translatorState="ready";
-      translatorReady=null;
+      translator=t; translatorState="ready"; translatorReady=null;
     }).catch(function(){
-      translator=null;
-      translatorState="unavailable";
-      translatorReady=null; // a later Start tap may retry from its gesture
+      translator=null; translatorState="unavailable"; translatorReady=null;
     });
     return translatorReady;
   }
@@ -916,54 +719,33 @@
     }).catch(function(){});
   }
   function releaseWake(){
-    if(wakeLock){ var wl=wakeLock; wakeLock=null; wl.release().catch(function(){}); }
+    if(wakeLock){var wl=wakeLock;wakeLock=null;wl.release().catch(function(){});}
   }
   document.addEventListener("visibilitychange",function(){
     if(active&&document.visibilityState==="visible") requestWake();
   });
 
-  // --- diagnostics: quiet by default, never nag ---
-  // The "cannot hear" hint appears once, only in the tiny status bar,
-  // only after ~30 s with no sound at all reaching the microphone:
-  // any sound (even speech not yet recognised) counts as hearing, so
-  // while the video is audible the little message stays away. It
-  // never covers the subtitles, and any sound clears it at once.
-  var SILENCE_MS=30000;
-  var SILENCE_MSG="In ascolto… se non traduco, alza il volume del video";
+  // --- silence watch: once, only after 30 s with no sound at all ---
   function noteEvent(name){
     var now=Date.now();
-    if(name==="audiostart"){
-      audioStartedAt=now;
-      if(active&&!silenceNoticeShown) setStatus("In ascolto","on");
-    }else if(name==="soundstart"){
+    if(name==="soundstart"||name==="speechstart"||name==="result"||name==="nomatch"){
       lastSoundAt=now;
-      if(silenceNoticeShown){silenceNoticeShown=false;if(active)setStatus("In ascolto","on");}
-      else if(active&&now-lastResultAt>2500) setStatus("In ascolto","on");
-    }else if(name==="speechstart"){
-      lastSpeechAt=now; lastSoundAt=now;
-      restartDelay=40;
-      silenceNoticeShown=false;
-      if(active) setStatus("Voce rilevata","on");
-    }else if(name==="result"){
-      lastSpeechAt=now; lastResultAt=now; lastSoundAt=now;
-      restartDelay=40;
-      silenceNoticeShown=false;
-      if(active) setStatus("Traduco","on");
-    }else if(name==="speechend"||name==="soundend"){
-      if(active&&!silenceNoticeShown&&now-lastResultAt>2500) setStatus("In ascolto","on");
-    }else if(name==="nomatch"){
-      // Voice heard but not understood: that still counts as hearing,
-      // so no warning; just say so in the tiny bar.
-      lastSpeechAt=now; lastSoundAt=now;
-      silenceNoticeShown=false;
-      if(active) setStatus("Voce rilevata","warn");
+      if(silenceNoticeShown){
+        silenceNoticeShown=false;
+        if(active) setStatus("In ascolto","on");
+      }
+    }
+    if(name==="result"){
+      lastResultAt=now;
+      restartTimes=[];
+      if(active&&!silenceNoticeShown) setStatus("In ascolto","on");
     }
   }
   function checkSilence(){
     if(!active||fatal||silenceNoticeShown) return;
-    var lastHeard=Math.max(listeningSince,lastSpeechAt,lastResultAt,lastSoundAt);
+    var lastHeard=Math.max(listeningSince,lastSoundAt,lastResultAt);
     if(Date.now()-lastHeard>=SILENCE_MS){
-      silenceNoticeShown=true; // once, until sound returns
+      silenceNoticeShown=true;
       setStatus(SILENCE_MSG,"on");
     }
   }
@@ -972,7 +754,7 @@
     silenceTimer=setInterval(checkSilence,1000);
   }
   function stopSilenceWatch(){
-    if(silenceTimer){ clearInterval(silenceTimer); silenceTimer=null; }
+    if(silenceTimer){clearInterval(silenceTimer);silenceTimer=null;}
   }
 
   var FATAL_MESSAGES={
@@ -987,28 +769,20 @@
     "language-not-supported":["Lingua non supportata",
       "Questo browser non supporta il riconoscimento in inglese. Apri questa pagina in Chrome e tocca Inizia."]
   };
+  var lastError="";
   function handleError(err){
     lastError=err||"";
-    if(err==="no-speech"){
-      // Not fatal and not a warning by itself: sessions end like this
-      // between phrases. Keep listening (restart happens on end,
-      // almost at once); the silence watch speaks up once only after
-      // ~30 s with no sound at all.
-      restartDelay=40;
-      return;
-    }
-    if(err==="aborted") return; // normal on stop/restart
-    // Everything else stops the silent restart loop and says why.
+    if(err==="no-speech"||err==="aborted") return; // normal between phrases
     var msg=FATAL_MESSAGES[err]||["Ascolto interrotto",
       "L’ascolto si è interrotto ("+(err||"errore sconosciuto")+"). Tocca Inizia per riprovare; se continua, apri questa pagina in Chrome."];
     fatal=true;
-    finalizeActiveUtterance();
+    if(currentSeg){finalizeSeg(currentSeg);currentSeg=null;}
     stopListening(true); // keep only the box so the reason stays readable
     setStatus(msg[0],"err");
-    setNotice("⚠ "+msg[1],true);
+    setNotice("⚠ "+msg[1]);
   }
 
-  // --- speech recognition ---
+  // --- speech recognition, with a guard against restart loops ---
   function makeRec(){
     var r=new SR();
     r.lang="en-US";
@@ -1020,25 +794,24 @@
       sessionId++;
       if(active&&!silenceNoticeShown) setStatus("In ascolto","on");
     };
-    r.onaudiostart=function(){ noteEvent("audiostart"); };
-    r.onsoundstart=function(){ noteEvent("soundstart"); };
-    r.onsoundend=function(){ noteEvent("soundend"); };
-    r.onspeechstart=function(){ noteEvent("speechstart"); };
-    r.onspeechend=function(){ noteEvent("speechend"); };
-    r.onnomatch=function(){ noteEvent("nomatch"); };
-    r.onresult=function(ev){ handleResults(ev); };
-    r.onerror=function(ev){ handleError(ev.error||""); };
+    r.onsoundstart=function(){noteEvent("soundstart");};
+    r.onspeechstart=function(){noteEvent("speechstart");};
+    r.onnomatch=function(){noteEvent("nomatch");};
+    r.onresult=function(ev){handleResults(ev);};
+    r.onerror=function(ev){handleError(ev.error||"");};
     r.onend=function(){
       starting=false;
-      finalizeActiveUtterance(); // keep the live chunk instead of losing it
+      if(currentSeg){finalizeSeg(currentSeg);currentSeg=null;}
       if(active&&!fatal){
-        // Android Chrome ends sessions after silence/phrases, and
-        // every gap is speech not heard: restart almost immediately
-        // (40 ms), with only a tiny backoff, capped at 300 ms, if it
-        // keeps ending without results.
+        // Android Chrome ends sessions between phrases; every gap
+        // is speech not heard, so restart quickly — but if it keeps
+        // ending with no results, slow down instead of looping.
+        var now=Date.now();
+        restartTimes=restartTimes.filter(function(t){return now-t<10000;});
+        restartTimes.push(now);
+        var delay=restartTimes.length>=6?900:120;
         clearTimeout(restartTimer);
-        restartTimer=setTimeout(startRec,restartDelay);
-        restartDelay=Math.min(300,restartDelay*2);
+        restartTimer=setTimeout(startRec,delay);
       }
     };
     return r;
@@ -1047,45 +820,43 @@
     if(!active||starting||fatal) return;
     if(!rec) rec=makeRec();
     starting=true;
-    try{ rec.start(); }
+    try{rec.start();}
     catch(e){
       starting=false;
-      // InvalidStateError if it was already running; retry shortly.
       clearTimeout(restartTimer);
-      restartTimer=setTimeout(startRec,250);
+      restartTimer=setTimeout(startRec,300);
     }
   }
   function setCompact(on){
     compact=on;
     app.classList.toggle("solo",on);
-    render();
+    scheduleRender();
   }
   function stopListening(keepCompact){
     active=false; starting=false;
     clearTimeout(restartTimer);
     stopSilenceWatch();
     releaseWake();
-    if(rec){ try{rec.stop();}catch(e){} }
+    if(rec){try{rec.stop();}catch(e){}}
     stopBtn.textContent="▶ Inizia";
     if(!keepCompact) setCompact(false);
-    render();
+    scheduleRender();
   }
   function startListening(){
     if(!SR){
       setStatus("Browser non supportato","err");
-      setNotice("⚠ Questo browser non sa ascoltare la voce. Apri questa pagina con Chrome su Android: lì il microfono funziona.",true);
+      setNotice("⚠ Questo browser non sa ascoltare la voce. Apri questa pagina con Chrome su Android: lì il microfono funziona.");
       return;
     }
     fatal=false;
     lastError="";
     listeningSince=Date.now();
-    audioStartedAt=0; lastSpeechAt=0; lastResultAt=0; lastSoundAt=0;
+    lastSoundAt=0; lastResultAt=0;
     silenceNoticeShown=false;
-    restartDelay=40;
+    restartTimes=[];
     notice=null;
-    setCompact(true); // only the translation box from now on
-    // Translator creation must happen from this user gesture, but the
-    // microphone starts regardless: online fallback covers translation.
+    pinned=true;
+    setCompact(true); // only the one flowing box from now on
     prepareTranslator();
     active=true;
     stopBtn.textContent="■ Ferma";
@@ -1093,16 +864,14 @@
     requestWake();
     startSilenceWatch();
     startRec();
+    scheduleRender();
   }
-  startBtn.addEventListener("click",function(){
-    if(!active) startListening();
-  });
+  startBtn.addEventListener("click",function(){ if(!active) startListening(); });
   stopBtn.addEventListener("click",function(){
     if(active){
-      finalizeActiveUtterance();
+      if(currentSeg){finalizeSeg(currentSeg);currentSeg=null;}
       stopListening(false);
       setStatus("Fermata. Tocca Inizia.","");
-      render();
     }else{
       startListening(); // retry from the compact bar after an error
     }
@@ -1112,9 +881,9 @@
   if(!SR){
     startBtn.disabled=true;
     setStatus("Browser non supportato","err");
-    notice={text:"⚠ Questo browser non sa ascoltare la voce. Apri questa pagina con Chrome su Android: lì il microfono funziona.",warn:true};
+    notice="⚠ Questo browser non sa ascoltare la voce. Apri questa pagina con Chrome su Android: lì il microfono funziona.";
   }
-  render();
+  scheduleRender();
 
   // Small hooks so the live logic can be checked without a microphone.
   function fakeResult(text,isFinal){
@@ -1123,51 +892,55 @@
     return {resultIndex:0,results:[res]};
   }
   window.__sottotitoliTest={
-    splitPhrase:splitPhrase,
     handleResults:handleResults,
     simulateInterim:function(text){handleResults(fakeResult(text,false));},
     simulateFinal:function(text){handleResults(fakeResult(text,true));},
-    enqueuePhrase:function(text){handleResults(fakeResult(text,true));},
     simulateError:function(code){handleError(code);},
     simulateEvent:function(name){noteEvent(name);},
     simulateSilence:function(){
       listeningSince=Date.now()-31000;
-      lastSpeechAt=0; lastResultAt=0; lastSoundAt=0;
-      if(!audioStartedAt) audioStartedAt=Date.now()-31000;
+      lastSoundAt=0; lastResultAt=0;
       checkSilence();
     },
     checkSilence:checkSilence,
     setTranslateOverride:function(fn){translateOverride=fn;},
-    items:function(){
-      return items.map(function(item){
-        return {key:item.key,english:item.english,italian:item.italian,
-                locked:item.locked,warn:item.warn};
-      });
+    flowText:function(){
+      return (completed+(displayedLive.italian
+        ? (completed?" ":"")+displayedLive.italian : "")).trim();
     },
-    shown:function(){return displayedItems();},
+    doneText:function(){return completed;},
+    liveText:function(){return displayedLive.italian;},
     state:function(){
       return {paused:paused,active:active,compact:compact,fatal:fatal,
-              status:statusText.textContent,lastError:lastError,
-              translatorState:translatorState,
-              lastTranslationSource:lastTranslationSource,
-              notice:notice?notice.text:null,
+              pinned:pinned,status:statusText.textContent,lastError:lastError,
+              translatorState:translatorState,notice:notice,
               silenceNoticeShown:silenceNoticeShown,size:size,
               scrollTop:subs.scrollTop,scrollHeight:subs.scrollHeight,
-              shownCount:displayedItems().length,
-              provisional:items.filter(function(i){return !i.locked;})
-                               .map(function(i){return i.italian;})[0]||null};
+              completedLength:completed.length,
+              inFlight:!!inFlight,pendingProv:!!pendingProv,
+              finalQueue:finalQueue.length,requestCount:requestCount,
+              backoffMs:backoffMs,
+              cardCount:subs.querySelectorAll
+                ? subs.querySelectorAll(".card").length : 0,
+              ultimeVisible:!ultimeBtn.hidden};
     },
     reset:function(){
-      generation++; items=[]; activeUtterance=null; memo={};
-      inFlightTranslations={}; lastTranslationSource=""; lastProvStartedAt=0;
-      lastProvDuration=0;
-      paused=false; frozenDisplay=null; lastFinalNorm=""; lastFinalAt=0;
-      lastProvEnglish=""; lastProvKey=""; lockedQueued={}; lockedPending=[];
-      notice=null; lastError=""; silenceNoticeShown=false; lastSoundAt=0;
-      cancelProvisional();
+      generation++;
+      completed="";
+      displayedLive={segId:0,italian:"",tailStart:0,words:0};
+      currentSeg=null; clearedKey="";
+      finalQueue=[]; pendingProv=null;
+      if(inFlight) abandonInFlight();
+      if(schedulerTimer){clearTimeout(schedulerTimer);schedulerTimer=null;}
+      memo={}; memoCount=0; requestCount=0;
+      nextAllowedAt=0; backoffMs=0;
+      paused=false; pinned=true; notice=null; lastError="";
+      silenceNoticeShown=false; lastSoundAt=0; lastResultAt=0;
+      lastFinalNorm=""; lastFinalAt=0; lastWarnAt=0;
+      renderedDone=null; renderedLive=null; renderedEmpty=null; renderedNotice=null;
       pauseBtn.setAttribute("aria-pressed","false");
       pauseBtn.textContent="⏸ Pausa";
-      render();
+      scheduleRender();
     }
   };
 })();
